@@ -11,6 +11,8 @@ import org.polyfrost.keyframe.compat.tick
 //? if >=1.21.11 <26.2 {
 /*import org.polyfrost.keyframe.compat.map
 *///?}
+//? if <26.2
+/*import org.polyfrost.keyframe.compat.setScreen*/
 import org.polyfrost.keyframe.export.Export
 import org.polyfrost.keyframe.export.ExportProgress
 import org.polyfrost.keyframe.export.ExportSettings
@@ -93,6 +95,7 @@ object EditorExport {
 		LOGGER.info("Clip {}/{}: preparing ({} frames)", index + 1, job.clips.size, frames)
 		try {
 			Notifications.info("Keyframe", if (job.clips.size > 1) "Preparing clip ${index + 1} of ${job.clips.size}" else "Preparing the export")
+			Minecraft.getInstance().gui.setScreen(null)
 			Keyframe.start(file, partSettings(job, index), Clip(clip.start, clip.end), entries = Editor.info(clip)?.entries.orEmpty())
 		} catch (e: Exception) {
 			LOGGER.error("Could not render {}", clip.file, e)

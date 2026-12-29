@@ -55,6 +55,7 @@ import org.polyfrost.keyframe.compat.toggle
 import org.polyfrost.keyframe.compat.submit
 *///?}
 import org.polyfrost.keyframe.playback.FreeCamera
+import org.polyfrost.keyframe.editor.EditorExport
 import org.polyfrost.keyframe.playback.Keyframe
 import org.polyfrost.keyframe.playback.Voice
 import org.polyfrost.oneconfig.api.hud.v1.HudManager
@@ -187,11 +188,14 @@ object Export {
 		} else {
 			null
 		}
+		val encoderSetup = EditorExport.encoderSetup()
 		thread(name = "Keyframe Export", isDaemon = true) {
 			try {
-				val ffmpeg = Ffmpeg.resolve(settings.ffmpegPath, ffmpegInstallRoot)
+				val setup = encoderSetup?.invoke()
+				val ffmpeg = setup?.first ?: Ffmpeg.resolve(settings.ffmpegPath, ffmpegInstallRoot)
 				Files.createDirectories(settings.outputDir)
-				val session = Session(settings.withBestEncoder(ffmpeg), totalFrames, preRollTicks, ffmpeg, nv12)
+				val resolved = setup?.let { settings.copy(encoder = it.second.encoder) } ?: settings.withBestEncoder(ffmpeg)
+				val session = Session(resolved, totalFrames, preRollTicks, ffmpeg, nv12)
 				mc.execute { begin(session) }
 			} catch (e: Exception) {
 				mc.execute { nv12?.close() }

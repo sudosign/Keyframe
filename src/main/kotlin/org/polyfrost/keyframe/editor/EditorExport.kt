@@ -61,6 +61,10 @@ object EditorExport {
 		return null
 	}
 
+	internal fun encoderSetup(): (() -> Pair<Path, ExportSettings>)? =
+		job?.let { current -> { current.encoderSetup } }
+
+
 	private fun freeBytes(dir: Path): Long {
 		var existing: Path? = dir.toAbsolutePath()
 		while (existing != null && !Files.exists(existing)) existing = existing.parent
@@ -144,7 +148,7 @@ object EditorExport {
 					move(parts[0], output)
 					null
 				} else {
-					join(Ffmpeg.resolve(settings.ffmpegPath, ffmpegInstallRoot), job, parts, output)
+					join(job.encoderSetup.first, job, parts, output)
 				}
 			} catch (e: IOException) {
 				e.message ?: e.toString()
@@ -188,7 +192,7 @@ object EditorExport {
 		Files.writeString(list, Ffmpeg.concatList(parts))
 		val crossfades = job.clips.indices.map { overlap(job.clips, it).toDouble() / TICKS_PER_SECOND }
 		val command = if (crossfades.any { it > 0 }) {
-			val settings = job.settings.withBestEncoder(ffmpeg)
+			val settings = job.encoderSetup.second
 			val durations = job.clips.map { exportFrames(it.length, settings.fps, it.speed).toDouble() / settings.fps }
 			Ffmpeg.transitionCommand(ffmpeg, parts, Ffmpeg.transitionGraph(durations, crossfades, settings), settings, joined)
 		} else {
@@ -229,6 +233,10 @@ object EditorExport {
 	}
 
 	private class Job(val project: Project, val settings: ExportSettings, val stem: String, val parts: Path) {
+		val encoderSetup by lazy {
+			val ffmpeg = Ffmpeg.resolve(settings.ffmpegPath, ffmpegInstallRoot)
+			ffmpeg to settings.withBestEncoder(ffmpeg)
+		}
 		val clips: List<TimelineClip> get() = project.clips
 		val startedAt = System.nanoTime()
 		var next = 0

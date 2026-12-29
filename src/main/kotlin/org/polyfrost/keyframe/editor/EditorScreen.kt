@@ -865,6 +865,7 @@ internal fun ColumnScope.VideoSettings(background: Color) {
 		Modifier.weight(1f).fadingEdges(scroll, background).verticalScroll(scroll).padding(top = 4.dp, bottom = 12.dp),
 		verticalArrangement = Arrangement.spacedBy(12.dp),
 	) {
+		RenderProfileSettings()
 		PanelSection("Aspect ratio") {
 			TabRow(
 				SHAPES.map { TabItem(frameSize(it.wide, it.tall, shortEdge), "${it.wide}:${it.tall}", tooltip = it.name) } +
@@ -899,6 +900,51 @@ internal fun ColumnScope.VideoSettings(background: Color) {
 		SectionHeader("More settings", expanded = Editor.moreSettings, onToggle = { Editor.moreSettings = !Editor.moreSettings })
 		AnimatedVisibility(Editor.moreSettings) {
 			Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { MORE_SETTINGS.forEach { Setting(it) } }
+		}
+	}
+}
+
+@Composable
+private fun RenderProfileSettings() {
+	var naming by remember { mutableStateOf<String?>(null) }
+	var error by remember { mutableStateOf<String?>(null) }
+	fun change(action: () -> Unit) {
+		error = runCatching(action).exceptionOrNull()?.let { it.message ?: "Could not update render profiles." }
+	}
+	LaunchedEffect(Unit) { change(RenderProfiles::load) }
+	PanelSection("Render profile") {
+		Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+			RenderProfiles.state?.let { state ->
+				val custom = state.selected != RenderProfiles.DEFAULT
+				val action = naming
+				Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+					Box(Modifier.weight(1f)) {
+						if (action == "New" || action == "Rename") {
+							val original = if (action == "Rename") state.selected else ""
+							TextInput(original, Modifier.fillMaxWidth(), focusNow = true, filter = { it.take(40) }) { name ->
+								naming = null
+								if (name.isNotBlank() && name != original) change {
+									if (action == "Rename") RenderProfiles.rename(name) else RenderProfiles.add(name)
+								}
+								RenderProfiles.state?.selected.orEmpty()
+							}
+						} else {
+							Select(state.selected to false, state.profiles.keys.map { it to false } + ("New profile…" to true), { (name, create) ->
+								naming = if (create) "New" else null
+								if (!create) change { RenderProfiles.select(name) }
+							}, Modifier.fillMaxWidth(), label = { it.first })
+						}
+					}
+					PanelIcon("check-circle", "Save profile changes", enabled = action == null) { change(RenderProfiles::save) }
+					PanelIcon("text-input", "Rename profile", enabled = custom && action == null) { naming = "Rename" }
+					PanelIcon("trash", "Delete profile", enabled = custom && action == null) { naming = "Delete" }
+				}
+				if (action == "Delete") Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+					ActionButton("Delete profile", null) { change { RenderProfiles.remove(); naming = null } }
+					ActionButton("Cancel", null) { naming = null }
+				}
+			}
+			error?.let { Label(it, color = DANGER, wrap = true) }
 		}
 	}
 }

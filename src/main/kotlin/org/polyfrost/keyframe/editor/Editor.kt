@@ -45,6 +45,7 @@ import org.polyfrost.keyframe.recording.Clip
 import org.polyfrost.keyframe.recording.HighlightKind
 import org.polyfrost.keyframe.recording.Recorder
 import org.polyfrost.keyframe.recording.RecordingInfo
+import org.polyfrost.keyframe.recording.ServerPacks
 import org.polyfrost.keyframe.recording.ReplayFile
 import org.polyfrost.keyframe.recording.ReplayReader
 import org.polyfrost.keyframe.recording.copyRecords
@@ -270,7 +271,7 @@ object Editor {
 		val name = recording.fileName.toString()
 		val existing = clips.indexOfFirst { it.file == name }
 		val index = if (existing >= 0) existing else {
-			val info = cachedScan(recording) ?: scanRecording(recording, protocol())
+			val info = scanned(recording)
 			if (!info.playable) return
 			add(info)
 			clips.lastIndex
@@ -302,6 +303,7 @@ object Editor {
 		exportPage = false
 		leave()
 		if (Keyframe.active) Keyframe.stop() else Minecraft.getInstance().gui.setScreen(TitleScreen())
+		ServerPacks.clear()
 	}
 
 	fun export() {
@@ -316,6 +318,7 @@ object Editor {
 			return
 		}
 		persist()
+		preloadPacks()
 		leave()
 		if (Keyframe.active) Keyframe.stop(EditorScreen())
 	}
@@ -461,7 +464,7 @@ object Editor {
 	}
 
 	private fun startPreview(file: Path) {
-		val info = cachedScan(file) ?: scanRecording(file, protocol())
+		val info = scanned(file)
 		pendingFile = null
 		try {
 			Keyframe.start(file, range = Clip(pendingTick, info.lastTick), preview = true, entries = info.entries, worlds = info.worlds)
@@ -548,6 +551,7 @@ object Editor {
 	}
 
 	private fun show(file: Path, tick: Int) {
+		preloadPacks(file to tick)
 		if (Keyframe.previewing && previewFile == file && Keyframe.moveTo(tick)) return
 		pendingFile = file
 		pendingTick = tick
@@ -1057,6 +1061,7 @@ object Editor {
 		marked = emptySet()
 		projects = listProjects()
 		savePrefs()
+		preloadPacks()
 		seek(0)
 	}
 
@@ -1194,7 +1199,25 @@ object Editor {
 
 	private fun cachedScan(path: Path) = scans[path]?.takeIf { stamps[path] == stamp(path) }
 
+	private fun scanned(path: Path): RecordingInfo {
+		cachedScan(path)?.let { return it }
+		val info = scanRecording(path, protocol())
+		scans[path] = info
+		stamps[path] = stamp(path)
+		return info
+	}
 
+	// Preloads the server packs the project clips need, before a preview or an export. Clips never change packs; the packs stay applied until the editor closes.
+	private fun preloadPacks(current: Pair<Path, Int>? = null) {
+		val ticks = LinkedHashMap<Path, MutableList<Int>>()
+		for (clip in clips) ticks.getOrPut(Recorder.replayFile(clip.file)) { ArrayList() } += clip.start
+		current?.let { (path, tick) -> ticks.getOrPut(path) { ArrayList() } += tick }
+		val sources = ticks.flatMap { (path, at) ->
+			val info = scanned(path)
+			if (!info.playable) emptyList() else at.map { info to it }
+		}
+		ServerPacks.preload(sources)
+	}
 
 	private fun libraryOf(found: List<Path>) = found.mapNotNull(scans::get).filter { it.playable }.flatMap { it.splitClips() }
 		.sortedWith(compareBy(nullsLast(reverseOrder())) { it.recordedAt })

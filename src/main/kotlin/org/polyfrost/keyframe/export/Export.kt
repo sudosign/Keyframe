@@ -181,7 +181,7 @@ object Export {
 
 		val mc = Minecraft.getInstance()
 		screenWidth = mc.window.width
-		screenHeight = mc.window.height
+		screenHeight = settings.guiReferenceHeight.takeIf { it > 0 } ?: mc.window.height
 		val nv12 = if (settings.colorFormat == ColorFormat.YUV420) {
 			Nv12Converter.create(settings.width, settings.height, mc.gameRenderer.mainRenderTarget().colorTexture!!)
 		} else {

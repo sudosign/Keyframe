@@ -209,7 +209,7 @@ private val SHAPES = listOf(
 )
 private val SIZES = mapOf(1080 to "1080p", 1440 to "1440p", 2160 to "4K")
 private val SETTINGS = listOf("sizeTarget", "motionBlur", "audio", "hud", "hand")
-private val MORE_SETTINGS = listOf("blurSamples", "shutterAngle", "container", "autoEncoder", "encoder", "quality", "colorFormat", "keyframeInterval", "preview", "normalizeGuiScale", "outputFolder", "extraArgs", "ffmpegPath", "freeCameraCollision")
+private val MORE_SETTINGS = listOf("blurSamples", "shutterAngle", "container", "autoEncoder", "encoder", "quality", "colorFormat", "keyframeInterval", "preview", "normalizeGuiScale", "recordedGuiSize", "outputFolder", "extraArgs", "ffmpegPath", "freeCameraCollision")
 private const val MAX_NAME_LENGTH = 64
 
 internal val PANEL_PADDING = 12.dp

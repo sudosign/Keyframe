@@ -45,6 +45,8 @@ object EditorExport {
 
 	private var job: Job? = null
 
+	private var guiReferenceHeight = 0
+
 	fun start(full: Project, base: ExportSettings): String? {
 		val project = cropped(full)
 		if (project.clips.isEmpty()) return "The export range is too short to render"
@@ -56,6 +58,7 @@ object EditorExport {
 		if (free < needed) return "Not enough disk space: this video needs about ${needed shr 20} MB and only ${free shr 20} MB is free. Free some up or pick another output folder"
 		val stem = Editor.projectName
 		val created = Job(project, settings, stem, settings.outputDir.resolve(".$stem-parts"))
+		guiReferenceHeight = Minecraft.getInstance().window.height
 		job = created
 		ExportProgress.begin(created.clips.size, created.clips.sumOf { exportFrames(it.length, settings.fps, it.speed) })
 		return null
@@ -117,6 +120,7 @@ object EditorExport {
 			camera = linkedCamera(job.clips, index),
 			cameraEase = clip.cameraEase,
 			blurSamples = if (clip.skipBlur) 1 else job.settings.blurSamples,
+			guiReferenceHeight = (if (KeyframeConfig.recordedGuiSize) Editor.info(clip)?.windowSize?.second?.takeIf { it > 0 } else null) ?: guiReferenceHeight,
 			quietLeadIn = job.clips.getOrNull(index - 1).let { it == null || it.file != clip.file || it.end != clip.start },
 		)
 	}
